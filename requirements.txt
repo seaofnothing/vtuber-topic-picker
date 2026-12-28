@@ -1,0 +1,12 @@
+# Core runtime dependencies
+funasr>=1.2.0
+modelscope>=1.18.0
+torch>=2.4.0
+torchaudio>=2.4.0
+openai>=1.50.0
+requests>=2.31.0
+numpy>=1.26.0
+soundfile>=0.12.0
+
+# Optional: only needed to regenerate synthetic demo video (test_e2e_demo.py)
+# edge-tts>=6.1.0

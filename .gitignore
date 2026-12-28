@@ -1,0 +1,33 @@
+# 敏感配置与个人词库（绝不上传！）
+config.json
+glossary.json
+_demo_test/test_config.json
+
+# 本地环境与缓存
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+_timing_stats.json
+
+# 录播与切片产物
+recordings/
+output/
+!_demo_test/output/
+!_demo_test/output/**
+*.mp4
+!_demo_test/demo_live.mp4
+!docs/*.mp4
+*.flv
+*.ts
+*.mkv
+*.mov
+*.mp3
+*.wav
+*.srt
+!_demo_test/output/demo_live/full.srt
+*.xml
+!_demo_test/demo_live.xml
+*_preview.mp4
+*.log

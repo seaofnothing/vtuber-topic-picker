@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VTuber 聊天话题挑选台</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #161920;
+      --surface-2: #1d212b;
+      --border: #262b36;
+      --text: #e6e8ec;
+      --muted: #8b93a5;
+      --accent: #6366f1;
+      --accent-hover: #5254e8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* 顶栏 56px 克制仪表 */
+    header {
+      height: 56px;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 15px; }
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .dot.amber { background: var(--amber); }
+    .dot.red { background: var(--red); }
+    .top-right { display: flex; align-items: center; gap: 16px; }
+    .gpu-meter {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: var(--muted);
+    }
+    .gpu-bar {
+      width: 72px; height: 6px; border-radius: 3px;
+      background: var(--surface-2); overflow: hidden;
+    }
+    .gpu-fill { height: 100%; background: var(--green); transition: width 0.3s ease; }
+    .gpu-fill.warn { background: var(--amber); }
+
+    .btn {
+      height: 32px; padding: 0 14px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 13px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #262b38; border-color: #3a4152; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    /* 主三栏 */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 260px 1fr 440px;
+      min-height: 0;
+    }
+
+    /* 左侧场次栏 */
+    aside.sessions {
+      border-right: 1px solid var(--border);
+      background: var(--surface);
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .panel-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; color: var(--muted); font-weight: 600;
+    }
+    .session-list { flex: 1; overflow-y: auto; padding: 10px 8px; display: flex; flex-direction: column; gap: 14px; }
+    .stream-group {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .stream-group-head {
+      padding: 6px 8px 8px;
+      border-bottom: 1px dashed var(--border);
+      margin-bottom: 2px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 600; color: #cbd5e1;
+    }
+    .stream-group-meta { font-size: 11px; font-weight: 400; color: var(--muted); }
+    .duration-banner {
+      display: inline-flex; align-items: center; gap: 6px;
+      align-self: flex-start;
+      padding: 4px 10px; border-radius: 6px;
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(99, 102, 241, 0.32);
+      color: #c7d2fe;
+      font-size: 12px; font-weight: 600;
+    }
+    .session-item {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; cursor: pointer; position: relative;
+      display: flex; flex-direction: column; gap: 4px;
+      transition: background 0.15s;
+    }
+    .session-item:hover { background: var(--surface-2); }
+    .session-item.active { background: var(--surface-2); border-color: #3b4254; }
+    .session-item::before {
+      content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+      border-radius: 2px; background: var(--muted);
+    }
+    .session-item.status-ready::before { background: var(--green); }
+    .session-item.status-analyzing::before { background: var(--amber); }
+    .session-title {
+      font-size: 13px; font-weight: 500; padding-left: 6px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .session-title-text {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+    }
+    .session-dur {
+      font-size: 11px; font-weight: 500; flex-shrink: 0;
+      padding: 1px 6px; border-radius: 5px;
+      background: rgba(255, 255, 255, 0.05); color: var(--muted);
+    }
+    .session-dur.short {
+      background: rgba(99, 102, 241, 0.14); color: #c7d2fe;
+    }
+    .session-meta {
+      font-size: 11px; color: var(--muted); padding-left: 6px;
+      display: flex; justify-content: space-between;
+    }
+
+    /* 中央视频与实时台词预览 */
+    section.stage {
+      display: flex; flex-direction: column; min-height: 0;
+      padding: 16px 20px; gap: 14px; overflow-y: auto;
+    }
+    .video-wrap {
+      background: #000; border-radius: 10px; overflow: hidden;
+      border: 1px solid var(--border); aspect-ratio: 16 / 9; width: 100%; max-height: 460px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    video { width: 100%; height: 100%; outline: none; }
+    .stage-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 12px; color: var(--muted);
+    }
+    .transcript-box {
+      flex: 1; min-height: 140px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 16px; overflow-y: auto; font-size: 13px; line-height: 1.75;
+    }
+    .seg-line {
+      padding: 2px 6px; border-radius: 4px; cursor: pointer; display: flex; gap: 10px;
+    }
+    .seg-line:hover { background: var(--surface-2); }
+    .seg-line.in-clip { background: rgba(99, 102, 241, 0.14); }
+    .seg-ts { color: var(--muted); font-family: ui-monospace, monospace; font-size: 12px; flex-shrink: 0; }
+
+    /* 右侧话题挑选菜单 */
+    aside.topics {
+      border-left: 1px solid var(--border);
+      background: var(--surface);
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .topic-list {
+      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .topic-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 8px;
+      transition: border-color 0.15s;
+    }
+    .topic-card.checked { border-color: var(--accent); background: rgba(99, 102, 241, 0.08); }
+    .topic-card.playing { box-shadow: inset 3px 0 0 var(--green); }
+    .card-top { display: flex; align-items: flex-start; gap: 10px; }
+    .card-top input[type="checkbox"] {
+      margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer;
+    }
+    .card-title-wrap { flex: 1; cursor: pointer; }
+    .card-title { font-size: 14px; font-weight: 600; line-height: 1.4; }
+    .score-badge {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: rgba(34, 197, 94, 0.15); color: #4ade80; flex-shrink: 0;
+    }
+    .card-reason { font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+    .card-summary { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .time-controls {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding-top: 4px; border-top: 1px dashed var(--border);
+      font-size: 12px; color: var(--muted);
+    }
+    .time-input {
+      width: 68px; height: 26px; padding: 0 6px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-family: ui-monospace, monospace; font-size: 12px; text-align: center;
+    }
+    .mini-btn {
+      height: 24px; padding: 0 7px; border-radius: 5px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+      font-size: 11px; cursor: pointer;
+    }
+    .mini-btn:hover { color: var(--text); border-color: #4b5563; }
+
+    /* 底部固定零抖动行动栏 */
+    .export-footer {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex; flex-direction: column; gap: 10px; flex-shrink: 0;
+    }
+    .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .export-btn { width: 100%; height: 40px; font-size: 14px; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1f2430; border: 1px solid #374151; color: var(--text);
+      padding: 10px 18px; border-radius: 10px; font-size: 13px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 99;
+    }
+    #toast.show { opacity: 1; }
+    .empty-tip { color: var(--muted); font-size: 13px; text-align: center; padding: 32px 16px; line-height: 1.7; }
+
+    /* 右侧话题栏底部：同场直播下一小时滚轮切换提示 */
+    .next-hour-cue {
+      margin-top: 6px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--muted);
+      cursor: pointer;
+      display: flex; flex-direction: column; gap: 6px;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .next-hour-cue:hover, .next-hour-cue.charging {
+      border-color: var(--accent);
+      border-style: solid;
+      background: rgba(99, 102, 241, 0.09);
+      color: var(--text);
+    }
+    .next-hour-cue-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; font-weight: 600;
+    }
+    .next-hour-cue-sub {
+      font-size: 11px; color: var(--muted);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .next-hour-progress {
+      height: 3px; border-radius: 2px;
+      background: var(--surface-2); overflow: hidden;
+    }
+    .next-hour-progress-fill {
+      height: 100%; width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🎬 VTuber 聊天话题挑选台</span>
+      <span class="pill" id="watcherPill"><span class="dot" id="watcherDot"></span><span id="watcherText">连接中...</span></span>
+    </div>
+    <div class="top-right">
+      <div class="gpu-meter" title="RTX 4060 显存占用 ≥ 50% 自动暂停加工避让游戏">
+        <span>GPU 显存</span>
+        <div class="gpu-bar"><div class="gpu-fill" id="gpuFill" style="width:0%"></div></div>
+        <span id="gpuText">--%</span>
+      </div>
+      <button class="btn" onclick="openGlossaryModal()">优先词库</button>
+      <button class="btn" id="pauseBtn" onclick="togglePause()">暂停监听</button>
+      <button class="btn" onclick="loadAll()">刷新</button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="sessions">
+      <div class="panel-head">
+        <span>录播场次（只切聊天）</span>
+        <span id="sessionCount">0</span>
+      </div>
+      <div class="session-list" id="sessionList"></div>
+    </aside>
+
+    <section class="stage">
+      <div class="video-wrap">
+        <video id="player" controls preload="metadata"></video>
+      </div>
+      <div class="stage-bar">
+        <span id="stageInfo">选择左侧录播后，点击右侧任意聊天话题直接跳播试听</span>
+        <span>快捷键：Space 播放/暂停 · J/L 快退/快进 5s</span>
+      </div>
+      <div class="transcript-box" id="transcriptBox">
+        <div class="empty-tip">点击右侧话题卡片，此处会自动高亮展示该话题完整台词，不用重看整场录播。</div>
+      </div>
+    </section>
+
+    <aside class="topics">
+      <div class="panel-head">
+        <span id="topicHeader">聊天话题菜单</span>
+        <div style="display:flex; gap:6px;">
+          <button class="mini-btn" id="analyzeBtn" onclick="triggerAnalyze()">重新分析</button>
+          <button class="mini-btn" id="openDirBtn" onclick="openOutputDir()">打开目录</button>
+        </div>
+      </div>
+      <div class="topic-list" id="topicList">
+        <div class="empty-tip">等待选择录播场次...</div>
+      </div>
+      <div class="export-footer">
+        <div class="footer-row">
+          <span style="font-size:12px; color:var(--muted);" id="selectedInfo">已勾选 0 个聊天话题（前后自动留 10s 缓冲）</span>
+          <button class="mini-btn" onclick="clearSelection()">清空勾选</button>
+        </div>
+        <button class="btn btn-primary export-btn" id="exportBtn" disabled onclick="exportSelected()">
+          ✂️ 粗剪选中话题 + 归零字幕（拖进剪映）
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast"></div>
+
+  <!-- 优先听写词库弹窗（只填正确词，极简模式） -->
+  <div id="glossaryModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:100; align-items:center; justify-content:center;">
+    <div style="width:500px; max-height:80vh; background:var(--surface); border:1px solid var(--border); border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+      <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:15px; font-weight:600;">优先听写词库（只填正确词）</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">每行填一个希望优先听写出来的特有词（如主播名、梗词），4060 听写时会优先按此匹配</div>
+        </div>
+        <button class="mini-btn" style="white-space:nowrap; flex-shrink:0;" onclick="closeGlossaryModal()">关闭</button>
+      </div>
+      <div style="padding:16px 20px; display:flex; flex-direction:column; gap:8px;">
+        <textarea id="hotwordsText" rows="9" style="width:100%; resize:vertical; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:12px; font-size:14px; line-height:1.7; font-family:inherit; outline:none;" placeholder="每行输入一个正确特有词，例如：&#10;主播昵称&#10;醒目留言&#10;舰长"></textarea>
+        <div style="font-size:12px; color:var(--muted);">支持换行、空格或中英文逗号分隔，自动去重。</div>
+      </div>
+      <div style="padding:14px 20px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:10px; background:var(--bg);">
+        <button class="btn" onclick="closeGlossaryModal()">取消</button>
+        <button class="btn" onclick="saveHotwords(true)">保存并重听当前段</button>
+        <button class="btn btn-primary" onclick="saveHotwords(false)">仅保存（后续生效）</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let sessions = [];
+    let sessionGroups = [];
+    let currentSessionId = null;
+    let currentDetail = null;
+    let selectedIdx = new Set();
+    let playingIdx = -1;
+    let lastJobSessionId = null;
+    let lastJobStage = '';
+    let lastSessionsSig = '';
+    let lastCurrentSessionSnap = '';
+    let pollTimer = null;
+    let waitEventController = null;
+    let pendingWaitCount = 0;
+    let wasRecording = false;
+
+    function fmtTime(sec) {
+      sec = Math.max(0, Math.floor(Number(sec) || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return h > 0
+        ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+        : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function parseTimeInput(val) {
+      const str = String(val).trim();
+      if (/^\d+(\.\d+)?$/.test(str)) return Number(str);
+      const parts = str.split(':').map(Number);
+      if (parts.some(isNaN)) return 0;
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      return 0;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+
+    function buildSessionsSig(list) {
+      return (list || []).map(s => `${s.id}:${s.status}:${s.topic_count}:${s.exported_count}`).join('|');
+    }
+
+    function getSessionSnap(list, sid) {
+      const s = (list || []).find(x => x.id === sid);
+      return s ? `${s.status}:${s.topic_count}:${s.exported_count}` : '';
+    }
+
+    async function refreshCurrentSessionSilently(forceToast = false) {
+      const sid = currentSessionId;
+      if (!sid) return;
+      try {
+        const res = await fetch(`/api/session/${encodeURIComponent(sid)}`);
+        if (!res.ok) return;
+        const detail = await res.json();
+        if (sid !== currentSessionId) return; // 防止切段时旧请求覆盖
+
+        const prevSegCount = (currentDetail && currentDetail.segments ? currentDetail.segments.length : 0);
+        const prevClipSig = JSON.stringify(((currentDetail && currentDetail.clips) || []).map(c => [c.title, c.start_sec, c.end_sec]));
+        const newSegs = detail.segments || [];
+        const newClips = detail.clips || [];
+        const newClipSig = JSON.stringify(newClips.map(c => [c.title, c.start_sec, c.end_sec]));
+
+        currentDetail = detail;
+        document.getElementById('stageInfo').textContent =
+          `${currentDetail.name} · 弹幕 ${currentDetail.danmu.total_danmu} 条 · SC ${currentDetail.danmu.total_sc} 条`;
+
+        // 若此前视频尚未换壳完成（readyState === 0），换壳完后自动加载，绝不打断正在播放的进度
+        const player = document.getElementById('player');
+        if (currentDetail.video_url && (!player.src || player.readyState === 0)) {
+          player.src = `${currentDetail.video_url}?t=${Date.now()}`;
+          restorePlayerVolume();
+        }
+
+        const clipsChanged = newClipSig !== prevClipSig;
+        const segsChanged = newSegs.length !== prevSegCount || forceToast;
+
+        if (clipsChanged) {
+          selectedIdx.clear();
+          playingIdx = -1;
+          renderTopics();
+          updateFooter();
+        } else {
+          refreshNextHourCue();
+        }
+
+        if (segsChanged) {
+          const activeClip = (playingIdx >= 0 && currentDetail.clips[playingIdx]) ? currentDetail.clips[playingIdx] : null;
+          renderTranscript(activeClip ? activeClip.start_sec : -1, activeClip ? activeClip.end_sec : -1);
+        }
+
+        if (clipsChanged && newClips.length > 0) {
+          showToast(`✨ 识别完成，已自动刷新本段 ${newClips.length} 个聊天话题`);
+        } else if (newSegs.length > prevSegCount && newClips.length === 0) {
+          showToast(`📝 本段字幕已识别完成（${newSegs.length} 句），正在提炼话题...`);
+        } else if (forceToast) {
+          showToast('✅ 当前段分析已完成，已自动刷新');
+        }
+      } catch (e) {}
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+      if (waitEventController) {
+        waitEventController.abort();
+        waitEventController = null;
+      }
+    }
+
+    function scheduleNextPoll(delayMs) {
+      stopPolling();
+      pollTimer = setTimeout(() => pollStatus(false), delayMs);
+    }
+
+    function wakePolling(forceSyncSessions = false) {
+      pendingWaitCount = 0;
+      stopPolling();
+      pollStatus(forceSyncSessions);
+    }
+
+    async function waitForRecordingEndOrJob(sinceSeq) {
+      stopPolling();
+      const ctrl = new AbortController();
+      waitEventController = ctrl;
+      try {
+        const res = await fetch(`/api/wait-event?since=${encodeURIComponent(sinceSeq || 0)}`, { signal: ctrl.signal });
+        if (waitEventController !== ctrl) return;
+        waitEventController = null;
+        if (!res.ok) {
+          // 兼容旧版未重启后端：降级为 30 秒轻检
+          scheduleNextPoll(30000);
+          return;
+        }
+        const ev = await res.json();
+        if (ev.has_job || ev.event === 'job_started' || ev.event === 'recording_ended' || !ev.recording_active) {
+          // 满 1 小时落盘或下播结束录制触发：立即进入状态检查与按历史最短用时推算轮询！
+          pollStatus(true);
+        } else {
+          // 仍在录制这一小时内（55s 静默等待正常到期）：零开销继续挂起等事件，不扫场次、不刷 DOM
+          waitForRecordingEndOrJob(ev.seq);
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        waitEventController = null;
+      }
+    }
+
+    async function pollStatus(forceSyncSessions = false) {
+      try {
+        const res = await fetch('/api/status');
+        const st = await res.json();
+        const gpu = st.gpu || {};
+        const pct = gpu.percent || 0;
+        const fill = document.getElementById('gpuFill');
+        fill.style.width = `${Math.min(100, pct)}%`;
+        fill.classList.toggle('warn', st.gpu_paused);
+        document.getElementById('gpuText').textContent = gpu.available
+          ? `${pct}% (${gpu.used_mb}/${gpu.total_mb}MB)`
+          : '无 GPU';
+
+        const curJob = st.current_job || null;
+        const curJobSid = curJob ? curJob.session_id : null;
+        const curJobStage = curJob ? (curJob.stage || '') : '';
+        const isRecording = Boolean((st.recording && st.recording.active) || (st.watcher_note || '').includes('写入中'));
+        const hasWatcherErr = (st.watcher_note || '').includes('暂停/跳过') || (st.watcher_note || '').includes('监听异常');
+        const jobActive = Boolean(curJobSid);
+        const jobJustFinished = Boolean(lastJobSessionId && curJobSid !== lastJobSessionId);
+        const recordingJustStopped = wasRecording && !isRecording;
+
+        // 计算本次提炼按历史最短用时还需静默等待的秒数
+        let remainingWaitSec = 0;
+        if (jobActive && curJob && curJob.est_wait_sec > 0 && curJob.started_at > 0) {
+          const elapsedSec = Math.max(0, Date.now() / 1000 - curJob.started_at);
+          remainingWaitSec = Math.max(0, curJob.est_wait_sec - elapsedSec);
+        }
+
+        const dot = document.getElementById('watcherDot');
+        dot.className = 'dot' + (st.gpu_paused || st.manual_paused ? ' amber' : '');
+        let jobTxt = st.watcher_note;
+        if (jobActive) {
+          if (remainingWaitSec > 4) {
+            const tag = curJob.is_full_hour ? '满1h' : `约${Math.max(1, Math.round((curJob.video_dur_sec || 600) / 60))}分`;
+            jobTxt = `⚡ ${curJobStage}（${tag} · 约 ${Math.ceil(remainingWaitSec)}s 后起查）`;
+          } else {
+            jobTxt = `⚡ ${curJobStage}`;
+          }
+        }
+        document.getElementById('watcherText').textContent = jobTxt;
+        document.getElementById('pauseBtn').textContent = st.manual_paused ? '恢复监听' : '暂停监听';
+
+        // 当前正在看的段：刚抽完字幕进入 DeepSeek 阶段或刚换完壳时，立刻自动把字幕/视频刷出来
+        const stageChangedOnCurrent = Boolean(curJobSid && curJobSid === currentSessionId && curJobStage !== lastJobStage);
+        const jobJustFinishedOnCurrent = Boolean(lastJobSessionId && lastJobSessionId === currentSessionId && curJobSid !== lastJobSessionId);
+
+        lastJobSessionId = curJobSid;
+        lastJobStage = curJobStage;
+        wasRecording = isRecording;
+        if (recordingJustStopped) pendingWaitCount = 0;
+
+        // 仅在必要时机拉取 /api/sessions，静默等待与直播录制中途绝不空扫目录
+        const shouldSyncSessions = forceSyncSessions || jobJustFinished || recordingJustStopped || (jobActive && remainingWaitSec <= 4) || (!isRecording && pendingWaitCount > 0);
+        let newCurSnap = lastCurrentSessionSnap;
+
+        if (shouldSyncSessions) {
+          const sRes = await fetch('/api/sessions');
+          const sData = await sRes.json();
+          const nextSessions = sData.sessions || [];
+          const nextGroups = sData.groups || [];
+          const newSig = buildSessionsSig(nextSessions);
+          newCurSnap = getSessionSnap(nextSessions, currentSessionId);
+
+          if (newSig !== lastSessionsSig) {
+            lastSessionsSig = newSig;
+            sessions = nextSessions;
+            sessionGroups = nextGroups;
+            document.getElementById('sessionCount').textContent = `${sessionGroups.length} 场 / ${sessions.length} 段`;
+            renderGroupedSessions(sessionGroups);
+            if (!currentSessionId && sessionGroups.length > 0 && sessionGroups[0].sessions.length > 0) {
+              selectSession(encodeURIComponent(sessionGroups[0].sessions[0].id));
+            } else {
+              refreshNextHourCue();
+            }
+          }
+        }
+
+        if (jobJustFinishedOnCurrent) {
+          lastCurrentSessionSnap = newCurSnap;
+          await refreshCurrentSessionSilently(true);
+        } else if (stageChangedOnCurrent && (curJobStage.includes('DeepSeek') || curJobStage.includes('弹幕') || curJobStage.includes('语音'))) {
+          await refreshCurrentSessionSilently(false);
+        } else if (shouldSyncSessions && currentSessionId && newCurSnap && newCurSnap !== lastCurrentSessionSnap) {
+          lastCurrentSessionSnap = newCurSnap;
+          await refreshCurrentSessionSilently(false);
+        }
+
+        // 极致省内存按需调度：
+        const hasPendingOrAnalyzing = sessions.some(s => s.status === 'pending' || s.status === 'analyzing');
+        if (jobActive) {
+          pendingWaitCount = 0;
+          if (remainingWaitSec > 4) {
+            // 满 1h 按历史最短 1h 提炼用时、未满 1h 按历史短区间比例推算：先一次性静默休眠，到期再启 3 秒轮询！
+            scheduleNextPoll(Math.round(remainingWaitSec * 1000));
+          } else {
+            // 已进入预计完成窗口：3 秒轻轮询直到提炼结束
+            scheduleNextPoll(3000);
+          }
+        } else if (isRecording && !st.manual_paused) {
+          // 直播录制中：零定时轮询，静默挂起等待「满 1 小时落盘」或「下播结束录制」事件唤醒
+          pendingWaitCount = 0;
+          waitForRecordingEndOrJob(st.event_seq || 0);
+        } else if (st.gpu_paused && !st.manual_paused && hasPendingOrAnalyzing) {
+          // 显存避让中（打游戏）：每 15 秒轻查一次，显存空闲后自动接管
+          scheduleNextPoll(15000);
+        } else if (!st.manual_paused && !hasWatcherErr && hasPendingOrAnalyzing && pendingWaitCount < 8) {
+          // 刚落盘或离线刚打开有待分析段：等后台 15 秒稳态接管，一旦接管即按历史用时休眠+轮询至做完
+          pendingWaitCount += 1;
+          scheduleNextPoll(3000);
+        } else {
+          // 全部提炼完毕且未在直播（或已手动暂停）：彻底停表（0 轮询、0 挂起连接）
+          stopPolling();
+        }
+      } catch (e) {
+        stopPolling();
+      }
+    }
+
+    async function togglePause() {
+      await fetch('/api/toggle-pause', { method: 'POST', body: '{}' });
+      wakePolling(true);
+    }
+
+    function fmtDurationCN(sec) {
+      sec = Math.max(0, Math.round(Number(sec) || 0));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      if (m <= 0) return `${s} 秒`;
+      return s > 0 ? `${m} 分 ${s} 秒` : `${m} 分钟`;
+    }
+
+    function renderGroupedSessions(groups) {
+      const listEl = document.getElementById('sessionList');
+      if (!groups || !groups.length) {
+        listEl.innerHTML = '<div class="empty-tip">监听目录暂无录播<br/>主播开播并录完 1 小时后会自动出现在这里</div>';
+        return;
+      }
+      listEl.innerHTML = groups.map(g => {
+        const itemsHtml = g.sessions.map(s => {
+          const stLabel = s.status === 'ready' ? `${s.topic_count} 个话题`
+            : s.status === 'analyzing' ? '分析中...'
+            : s.status === 'transcript_only' ? '已抽字幕(待填Key)'
+            : '待分析';
+          const durHtml = s.duration_str
+            ? `<span class="session-dur ${(s.duration_sec > 0 && s.duration_sec < 3540) ? 'short' : ''}">${s.duration_str}</span>`
+            : '';
+          return `
+            <div class="session-item status-${s.status} ${s.id === currentSessionId ? 'active' : ''}"
+                 onclick="selectSession('${encodeURIComponent(s.id)}')">
+              <div class="session-title" title="${s.name}${s.duration_str ? ` (${s.duration_str})` : ''}">
+                <span class="session-title-text">${s.is_demo ? '🧪 [示例] ' : `P${s.part_no} · `}${s.name}</span>
+                ${durHtml}
+              </div>
+              <div class="session-meta">
+                <span>${stLabel}${s.exported_count ? ` · 已切${s.exported_count}` : ''}</span>
+                <span>${s.mtime_str}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return `
+          <div class="stream-group">
+            <div class="stream-group-head">
+              <span>📅 ${g.label}</span>
+              <span class="stream-group-meta">${g.part_count}段${g.total_topics ? ` · ${g.total_topics}话题` : ''}</span>
+            </div>
+            ${itemsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadSessions() {
+      const res = await fetch('/api/sessions');
+      const data = await res.json();
+      sessions = data.sessions || [];
+      sessionGroups = data.groups || [];
+      lastSessionsSig = buildSessionsSig(sessions);
+      document.getElementById('sessionCount').textContent = `${sessionGroups.length} 场 / ${sessions.length} 段`;
+      renderGroupedSessions(sessionGroups);
+
+      if (!currentSessionId && sessionGroups.length > 0 && sessionGroups[0].sessions.length > 0) {
+        selectSession(encodeURIComponent(sessionGroups[0].sessions[0].id));
+      } else {
+        lastCurrentSessionSnap = getSessionSnap(sessions, currentSessionId);
+        refreshNextHourCue();
+      }
+    }
+
+    async function selectSession(encodedId) {
+      const sid = decodeURIComponent(encodedId);
+      currentSessionId = sid;
+      selectedIdx.clear();
+      playingIdx = -1;
+      resetOverscroll();
+      const res = await fetch(`/api/session/${encodeURIComponent(sid)}`);
+      currentDetail = await res.json();
+
+      document.querySelectorAll('.session-item').forEach(el => el.classList.remove('active'));
+      loadSessionsNoAuto(true);
+
+      const player = document.getElementById('player');
+      if (currentDetail.video_url) {
+        player.src = currentDetail.video_url;
+        restorePlayerVolume();
+      }
+      document.getElementById('stageInfo').textContent =
+        `${currentDetail.name} · 弹幕 ${currentDetail.danmu.total_danmu} 条 · SC ${currentDetail.danmu.total_sc} 条`;
+
+      renderTopics();
+      document.getElementById('topicList').scrollTop = 0;
+      renderTranscript(-1, -1);
+      updateFooter();
+    }
+
+    async function loadSessionsNoAuto(scrollActive = false) {
+      const res = await fetch('/api/sessions');
+      const data = await res.json();
+      sessions = data.sessions || [];
+      sessionGroups = data.groups || [];
+      lastSessionsSig = buildSessionsSig(sessions);
+      lastCurrentSessionSnap = getSessionSnap(sessions, currentSessionId);
+      document.getElementById('sessionCount').textContent = `${sessionGroups.length} 场 / ${sessions.length} 段`;
+      renderGroupedSessions(sessionGroups);
+      if (scrollActive) {
+        const activeItem = document.querySelector('.session-item.active');
+        if (activeItem) activeItem.scrollIntoView({ block: 'nearest' });
+      }
+      refreshNextHourCue();
+    }
+
+    function getNextReadySessionInGroup(sid) {
+      if (!sid || !sessionGroups.length) return null;
+      for (const g of sessionGroups) {
+        const idx = g.sessions.findIndex(s => s.id === sid);
+        if (idx !== -1) {
+          const next = g.sessions[idx + 1];
+          if (!next) return null; // 单次直播边界：已是本场最后一段
+          // 仅在下一小时字幕已读取完成（非 pending / analyzing）时才提供切换
+          if (next.status !== 'ready' && next.status !== 'transcript_only') return null;
+          return { session: next, groupLabel: g.label };
+        }
+      }
+      return null;
+    }
+
+    function buildNextHourCueHtml() {
+      const info = getNextReadySessionInGroup(currentSessionId);
+      if (!info) return '';
+      const next = info.session;
+      const statText = next.status === 'ready' ? `${next.topic_count} 个话题` : '字幕已就绪';
+      return `
+        <div class="next-hour-cue" id="nextHourCue" onclick="switchToNextHour()">
+          <div class="next-hour-cue-top">
+            <span>↓ 继续向下滚轮切换下一小时（P${next.part_no}）</span>
+            <span style="color:#a5b4fc; font-weight:500;">${statText}</span>
+          </div>
+          <div class="next-hour-cue-sub">${next.name} · 本场（${info.groupLabel}）</div>
+          <div class="next-hour-progress"><div class="next-hour-progress-fill" id="nextHourFill"></div></div>
+        </div>
+      `;
+    }
+
+    function refreshNextHourCue() {
+      const listEl = document.getElementById('topicList');
+      if (!listEl || !currentSessionId) return;
+      const existing = document.getElementById('nextHourCue');
+      const html = buildNextHourCueHtml();
+      if (!html) {
+        if (existing) existing.remove();
+        resetOverscroll();
+        return;
+      }
+      if (existing) {
+        existing.outerHTML = html;
+      } else {
+        listEl.insertAdjacentHTML('beforeend', html);
+      }
+    }
+
+    function renderTopics() {
+      const listEl = document.getElementById('topicList');
+      const clips = (currentDetail && currentDetail.clips) || [];
+      document.getElementById('topicHeader').textContent = `聊天话题菜单 (${clips.length})`;
+
+      if (!clips.length) {
+        const keyHint = currentDetail && !currentDetail.has_api_key
+          ? '<br/>尚未在 config.json 填写 DeepSeek API Key，填好后点右上角「重新分析」即可全自动出菜单。'
+          : '<br/>点击右上角「重新分析」即可用 4060 + DeepSeek 提取本场聊天话题。';
+        listEl.innerHTML = `<div class="empty-tip">本场暂无话题菜单${keyHint}</div>` + buildNextHourCueHtml();
+        return;
+      }
+
+      listEl.innerHTML = clips.map((c, i) => {
+        const checked = selectedIdx.has(i);
+        const playing = playingIdx === i;
+        const dur = Math.max(0, Math.round((c.end_sec || 0) - (c.start_sec || 0)));
+        const tagBadge = c.is_cross_hour
+          ? '<span style="font-size:11px;padding:2px 6px;border-radius:5px;background:rgba(99,102,241,0.2);color:#a5b4fc;margin-right:6px;">🔗 跨小时已补齐</span>'
+          : (c.incomplete_at_end
+            ? '<span style="font-size:11px;padding:2px 6px;border-radius:5px;background:rgba(245,158,11,0.18);color:#fbbf24;margin-right:6px;">⏳ 结尾截断·等下小时补齐</span>'
+            : '');
+        return `
+          <div class="topic-card ${checked ? 'checked' : ''} ${playing ? 'playing' : ''}" id="card-${i}">
+            <div class="card-top">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleCheck(${i}, this.checked)" />
+              <div class="card-title-wrap" onclick="previewTopic(${i})">
+                <div class="card-title">${tagBadge}${c.title || '未命名话题'}</div>
+              </div>
+              <span class="score-badge">${c.score || 0}分</span>
+            </div>
+            <div class="duration-banner">⏱ 本次话题时长约 ${fmtDurationCN(dur)}</div>
+            <div class="card-reason">🔥 ${c.reason || ''}</div>
+            <div class="card-summary">${c.summary || ''}</div>
+            <div class="time-controls">
+              <span>起</span>
+              <button class="mini-btn" onclick="nudgeTime(${i},'start_sec',-5)">-5s</button>
+              <input class="time-input" value="${fmtTime(c.start_sec)}" onchange="editTime(${i},'start_sec',this.value)" />
+              <button class="mini-btn" onclick="nudgeTime(${i},'start_sec',5)">+5s</button>
+              <span style="margin-left:4px;">止</span>
+              <button class="mini-btn" onclick="nudgeTime(${i},'end_sec',-5)">-5s</button>
+              <input class="time-input" value="${fmtTime(c.end_sec)}" onchange="editTime(${i},'end_sec',this.value)" />
+              <button class="mini-btn" onclick="nudgeTime(${i},'end_sec',5)">+5s</button>
+              <span style="margin-left:auto;">${dur}s</span>
+              <button class="mini-btn" onclick="previewTopic(${i})">▶ 试听</button>
+            </div>
+          </div>
+        `;
+      }).join('') + buildNextHourCueHtml();
+    }
+
+    function renderTranscript(startSec, endSec) {
+      const box = document.getElementById('transcriptBox');
+      const segs = (currentDetail && currentDetail.segments) || [];
+      if (!segs.length) {
+        box.innerHTML = '<div class="empty-tip">本场尚未抽取字幕</div>';
+        return;
+      }
+      box.innerHTML = segs.map(s => {
+        const inClip = startSec >= 0 && s.end >= startSec && s.start <= endSec;
+        return `<div class="seg-line ${inClip ? 'in-clip' : ''}" onclick="seekTo(${s.start})">
+          <span class="seg-ts">${fmtTime(s.start)}</span>
+          <span>${s.text}</span>
+        </div>`;
+      }).join('');
+      const firstHit = box.querySelector('.seg-line.in-clip');
+      if (firstHit) firstHit.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function seekTo(sec) {
+      const p = document.getElementById('player');
+      p.currentTime = Math.max(0, Number(sec) || 0);
+      p.play().catch(() => {});
+    }
+
+    function previewTopic(idx) {
+      if (!currentDetail || !currentDetail.clips[idx]) return;
+      playingIdx = idx;
+      const c = currentDetail.clips[idx];
+      renderTopics();
+      renderTranscript(c.start_sec, c.end_sec);
+      seekTo(c.start_sec);
+    }
+
+    function toggleCheck(idx, isChecked) {
+      if (isChecked) selectedIdx.add(idx);
+      else selectedIdx.delete(idx);
+      renderTopics();
+      updateFooter();
+    }
+
+    function clearSelection() {
+      selectedIdx.clear();
+      renderTopics();
+      updateFooter();
+    }
+
+    function nudgeTime(idx, field, delta) {
+      const c = currentDetail.clips[idx];
+      c[field] = Math.max(0, Number(c[field] || 0) + delta);
+      renderTopics();
+      if (playingIdx === idx) renderTranscript(c.start_sec, c.end_sec);
+    }
+
+    function editTime(idx, field, val) {
+      const c = currentDetail.clips[idx];
+      c[field] = parseTimeInput(val);
+      renderTopics();
+    }
+
+    function updateFooter() {
+      const cnt = selectedIdx.size;
+      document.getElementById('selectedInfo').textContent =
+        `已勾选 ${cnt} 个聊天话题（导出自动前后留 10s 缓冲）`;
+      document.getElementById('exportBtn').disabled = cnt === 0;
+    }
+
+    async function exportSelected() {
+      if (!currentSessionId || selectedIdx.size === 0) return;
+      const btn = document.getElementById('exportBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ 正在 2 秒无损粗剪 + 归零字幕...';
+      try {
+        const chosen = Array.from(selectedIdx).sort((a,b)=>a-b).map(i => currentDetail.clips[i]);
+        const res = await fetch('/api/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: currentSessionId, clips: chosen })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showToast(`✅ 成功粗剪 ${data.exported.length} 条 MP4 + 归零 SRT！正在打开文件夹...`);
+          await fetch('/api/open-folder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ folder: data.clips_dir })
+          });
+          loadSessionsNoAuto();
+        } else {
+          showToast(`❌ 导出失败：${data.error}`);
+        }
+      } finally {
+        btn.textContent = '✂️ 粗剪选中话题 + 归零字幕（拖进剪映）';
+        updateFooter();
+      }
+    }
+
+    async function triggerAnalyze() {
+      if (!currentSessionId) return;
+      showToast('⚡ 已提交后台分析任务，字幕和话题识别完会自动刷新！');
+      await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: currentSessionId, force_asr: false })
+      });
+      wakePolling(true);
+    }
+
+    async function openOutputDir() {
+      if (!currentDetail) return;
+      await fetch('/api/open-folder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder: currentDetail.clips_dir })
+      });
+    }
+
+    // 快捷键：Space 播放/暂停，J/L 快退快进 5s
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      const p = document.getElementById('player');
+      if (e.code === 'Space') {
+        e.preventDefault();
+        p.paused ? p.play().catch(()=>{}) : p.pause();
+      } else if (e.key.toLowerCase() === 'j') {
+        p.currentTime = Math.max(0, p.currentTime - 5);
+      } else if (e.key.toLowerCase() === 'l') {
+        p.currentTime = p.currentTime + 5;
+      }
+    });
+
+    function restorePlayerVolume() {
+      const p = document.getElementById('player');
+      if (!p) return;
+      const savedVol = localStorage.getItem('vtuber_clipper_volume');
+      const savedMuted = localStorage.getItem('vtuber_clipper_muted');
+      if (savedVol !== null && !isNaN(Number(savedVol))) {
+        p.volume = Math.min(1, Math.max(0, Number(savedVol)));
+      }
+      if (savedMuted !== null) {
+        p.muted = savedMuted === 'true';
+      }
+    }
+
+    (function initVolumePersistence() {
+      const p = document.getElementById('player');
+      if (!p) return;
+      restorePlayerVolume();
+      p.addEventListener('loadedmetadata', restorePlayerVolume);
+      p.addEventListener('volumechange', () => {
+        localStorage.setItem('vtuber_clipper_volume', String(p.volume));
+        localStorage.setItem('vtuber_clipper_muted', String(p.muted));
+      });
+    })();
+
+    // 右侧话题栏滚到底部后继续向下滚轮：滚两下蓄力切换同场直播下一小时（严格限制在单场直播内，且下一段必须已读完字幕）
+    let overscrollCharge = 0;
+    let overscrollResetTimer = null;
+    let switchCooldownUntil = 0;
+    let isSwitchingNext = false;
+    const OVERSCROLL_THRESHOLD = 180;
+
+    function resetOverscroll() {
+      overscrollCharge = 0;
+      clearTimeout(overscrollResetTimer);
+      const cue = document.getElementById('nextHourCue');
+      const fill = document.getElementById('nextHourFill');
+      if (cue) cue.classList.remove('charging');
+      if (fill) fill.style.width = '0%';
+    }
+
+    async function switchToNextHour() {
+      if (isSwitchingNext) return;
+      const info = getNextReadySessionInGroup(currentSessionId);
+      if (!info) return;
+      isSwitchingNext = true;
+      switchCooldownUntil = Date.now() + 700;
+      resetOverscroll();
+      const next = info.session;
+      try {
+        await selectSession(encodeURIComponent(next.id));
+        showToast(`⏭ 已切至本场下一小时：P${next.part_no} · ${next.name}`);
+      } finally {
+        isSwitchingNext = false;
+      }
+    }
+
+    (function initNextHourScrollSwitch() {
+      const listEl = document.getElementById('topicList');
+      if (!listEl) return;
+      listEl.addEventListener('wheel', (e) => {
+        if (isSwitchingNext || Date.now() < switchCooldownUntil) return;
+        const info = getNextReadySessionInGroup(currentSessionId);
+        if (!info) return;
+
+        if (e.deltaY <= 0) {
+          if (overscrollCharge > 0) resetOverscroll();
+          return;
+        }
+
+        const atBottom = listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 2;
+        if (!atBottom) {
+          if (overscrollCharge > 0) resetOverscroll();
+          return;
+        }
+
+        const step = Math.min(100, Math.max(45, e.deltaY));
+        overscrollCharge = Math.min(OVERSCROLL_THRESHOLD, overscrollCharge + step);
+        const pct = Math.round((overscrollCharge / OVERSCROLL_THRESHOLD) * 100);
+
+        const cue = document.getElementById('nextHourCue');
+        const fill = document.getElementById('nextHourFill');
+        if (cue) cue.classList.add('charging');
+        if (fill) fill.style.width = `${pct}%`;
+
+        clearTimeout(overscrollResetTimer);
+        if (overscrollCharge >= OVERSCROLL_THRESHOLD) {
+          switchToNextHour();
+        } else {
+          overscrollResetTimer = setTimeout(resetOverscroll, 900);
+        }
+      }, { passive: true });
+    })();
+
+    async function loadAll() {
+      await loadSessions();
+      wakePolling(true);
+    }
+
+    async function openGlossaryModal() {
+      try {
+        const res = await fetch('/api/glossary');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const words = data.words || [];
+        document.getElementById('hotwordsText').value = words.join('\n');
+        document.getElementById('glossaryModal').style.display = 'flex';
+        document.getElementById('hotwordsText').focus();
+      } catch (err) {
+        showToast('❌ 词库打开失败：' + err.message);
+      }
+    }
+    function closeGlossaryModal() {
+      document.getElementById('glossaryModal').style.display = 'none';
+    }
+    async function saveHotwords(retranscribeCurrent) {
+      const raw = document.getElementById('hotwordsText').value || '';
+      const words = raw.split(/[\r\n,，、\s]+/).map(s => s.trim()).filter(Boolean);
+      const res = await fetch('/api/glossary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ words })
+      });
+      const data = await res.json();
+      if (!data.ok) return showToast('❌ 保存失败：' + data.error);
+      closeGlossaryModal();
+      if (retranscribeCurrent && currentSessionId) {
+        showToast(`✅ 已保存 ${data.count} 个优先词，正在按新词库重听当前录播...`);
+        await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: currentSessionId, force_asr: true })
+        });
+        wakePolling(true);
+      } else {
+        showToast(`✅ 已保存 ${data.count} 个优先听写词，后续新录播自动生效！`);
+      }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
